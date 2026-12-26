@@ -99,7 +99,7 @@ footer{padding:38px 0 48px;text-align:center;color:#7188a4;font-size:12px}.backt
 /* Small reference-style neon-blue mouse cursor + sparkle trail */
 @media (pointer:fine){
  html,body,*{cursor:none!important}
- #neonCursor{position:fixed;left:0;top:0;width:19px;height:27px;pointer-events:none;z-index:10101;transform:translate3d(0,0,0) rotate(-10deg);will-change:transform;filter:drop-shadow(0 0 2px rgba(83,210,255,.98)) drop-shadow(0 0 6px rgba(0,112,255,.72))}
+ #neonCursor{position:fixed;left:0;top:0;width:13px;height:19px;pointer-events:none;z-index:10101;transform:translate3d(0,0,0) rotate(-10deg);will-change:transform;filter:drop-shadow(0 0 2px rgba(83,210,255,.98)) drop-shadow(0 0 6px rgba(0,112,255,.72))}
  #neonCursor:before{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='27' viewBox='0 0 19 27'%3E%3Cpath d='M1 1 L1 24.8 L6.7 18.8 L10.9 25.8 L13.2 24.4 L9 17.4 L18 15.2 Z' fill='none' stroke='%234bdcff' stroke-width='1.25' stroke-linejoin='round'/%3E%3Cpath d='M2 2 L2 22.1 L6.7 17.2' fill='none' stroke='%23b9f6ff' stroke-width='.55' opacity='.9'/%3E%3C/svg%3E") center/100% 100% no-repeat}
  body.cursor-hover #neonCursor{
   filter:drop-shadow(0 0 3px rgba(83,220,255,1)) drop-shadow(0 0 9px rgba(0,128,255,.9));
@@ -671,6 +671,22 @@ document.addEventListener('click',e=>{if(e.target.closest('.mobile-panel a'))$('
   addEventListener('pointercancel', away);
   addEventListener('resize', resize);
   resize(); requestAnimationFrame(draw);
+})();
+</script>
+<!-- Mouse window se bahar jaye to design wala cursor aur glow chhupa do -->
+<script>
+(() => {
+  const set = show => ['neonCursor', 'cursorGlow'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.visibility = show ? '' : 'hidden';
+  });
+  set(false);   // jab tak mouse page par na aaye
+  document.addEventListener('mouseout', e => { if (!e.relatedTarget) set(false); });
+  document.addEventListener('mousemove', e => {
+    const edge = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth - 1 || e.clientY >= innerHeight - 1;
+    set(!edge);
+  });
+  addEventListener('blur', () => set(false));
 })();
 </script>
 </body>
