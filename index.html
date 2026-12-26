@@ -146,6 +146,15 @@ body.cursor-hover #neonCursor:before{
 <a class="nav-cta" href="#contact">Let's Connect ↗</a><button class="menu" id="menu" aria-label="Open menu">☰</button>
 </div></nav>
 
+<!-- Winter greeting -->
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+#winterNote{position:absolute;top:88px;left:0;right:0;z-index:3;text-align:center;pointer-events:none;white-space:nowrap;
+ font:400 30px/1.3 'Great Vibes',cursive;color:#eaf7ff;text-shadow:0 0 12px rgba(32,216,255,.75)}
+#winterNote span{margin:0 10px;font-size:.6em;vertical-align:middle;color:var(--cyan)}
+@media(max-width:620px){#winterNote{font-size:24px}}
+</style>
+<div id="winterNote"><span>❄</span>Let it snow<span>❄</span>Happy Winters<span>❄</span></div>
 <main>
 <section id="home" class="container hero">
 <div class="hero-copy reveal">
@@ -435,5 +444,234 @@ menu.addEventListener('click',()=>{
 document.addEventListener('click',e=>{if(e.target.closest('.mobile-panel a'))$('.mobile-panel').style.display='none'});
 </script>
  
+<!-- Snowfall: cursor ke paas flakes door hat jaate hain -->
+<canvas id="snow" aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:10000"></canvas>
+<script>
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.getElementById('snow'), x = c.getContext('2d');
+  const R = 110;              // cursor ka asar kitni door tak
+  const mouse = { x: -999, y: -999 };
+  let w, h, flakes = [], last = performance.now();
+
+  // ---- Jamne wali snow ----
+  const SEL = '.btn,.nav-cta,.role,.stat,.hero-card,.panel,.company,.upgrade-card,.exp,.skill,.dash,.metric,.why-card,.why-banner,.contact-top,.contact-card';
+  const STEP = 4;             // pile ke har tukde ki chaudai
+  const ground = { el: null, max: 46, hs: [] };
+  const piles = [ground, ...[...document.querySelectorAll(SEL)].map(el => (
+    { el, max: el.matches('.btn,.nav-cta') ? 6 : 13, hs: [] }))];
+  let live = [];              // abhi screen par dikh rahi surfaces
+
+  function findSurfaces() {
+    live = [];
+    const modal = document.querySelector('.modal.open');
+    for (const p of piles) {
+      let left = 0, top = h, width = w, rad = 0;
+      if (p.el) {
+        if (modal || p.el.closest('.reveal:not(.visible)')) continue;
+        const b = p.el.getBoundingClientRect();
+        if (b.top < 80 || b.top > h || !b.width) continue;
+        left = b.left; top = b.top; width = b.width;
+        rad = Math.min(parseFloat(getComputedStyle(p.el).borderTopLeftRadius) || 0, width / 2, b.height / 2);
+      }
+      const n = Math.ceil(width / STEP);
+      if (p.hs.length !== n) p.hs = Array(n).fill(0);
+      live.push({ p, left, top, width, rad });
+    }
+  }
+
+  function addSnow(p, i, amount) {
+    const spread = [0.25, 0.6, 1, 0.6, 0.25];
+    spread.forEach((k, j) => {
+      const a = i + j - 2;
+      if (a >= 0 && a < p.hs.length) p.hs[a] = Math.min(p.max, p.hs[a] + amount * k);
+    });
+  }
+
+  // gol kono par snow edge ke saath neeche jhukti hai
+  const dip = (s, px) => {
+    const e = Math.min(px, s.width - px);
+    if (!s.p.el || e >= s.rad) return 0;
+    return s.rad - Math.sqrt(Math.max(0, s.rad * s.rad - (s.rad - e) ** 2));
+  };
+
+  function drawPiles() {
+    for (const s of live) {
+      const hs = s.p.hs, n = hs.length;
+      // cursor snow ko mitata nahi, jhaad kar neeche girata hai
+      for (let i = 0; i < n; i++) {
+        const px = s.left + i * STEP;
+        if (hs[i] < 0.4 || Math.hypot(px - mouse.x, s.top - hs[i] / 2 - mouse.y) > 34) continue;
+        const mass = s.p.el ? hs[i] : hs[i] * 0.3;
+        hs[i] -= mass;
+        const side = Math.sign(px - mouse.x) || 1;
+        chunks.push({ x: px, y: s.top - hs[i] - 4, m: mass,
+          vx: side * (1 + Math.random() * 2), vy: -Math.random() * (s.p.el ? 1.5 : 4) });
+      }
+      relax(hs);
+
+      const pts = [];
+      let top = 0;
+      for (let i = 0; i <= n; i++) {
+        const px = Math.min(i * STEP, s.width);
+        const v = (hs[Math.max(0, i - 1)] + hs[Math.min(n - 1, i)]) / 2;
+        top = Math.max(top, v);
+        pts.push([s.left + px, s.top + dip(s, px), v]);
+      }
+      if (top < 0.3) continue;
+      const g = x.createLinearGradient(0, s.top - top, 0, s.top + 3);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.55, '#dcefff');
+      g.addColorStop(1, '#9fc4ea');
+      x.fillStyle = g; x.globalAlpha = 0.96;
+      x.beginPath();
+      pts.forEach(([px, y, v], i) => i ? x.lineTo(px, y - v) : x.moveTo(px, y - v));
+      for (let i = pts.length - 1; i >= 0; i--) x.lineTo(pts[i][0], pts[i][1] + Math.min(pts[i][2], 2));
+      x.fill();
+      // chamak
+      x.fillStyle = '#fff';
+      for (let i = 3; i < pts.length; i += 11) {
+        const [px, y, v] = pts[i];
+        if (v < 3) continue;
+        x.globalAlpha = Math.max(0, Math.sin(last / 500 + i)) * 0.9;
+        x.fillRect(px, y - v * 0.6, 1.6, 1.6);
+      }
+    }
+  }
+
+  function drawChunks(t) {
+    const floor = ground.hs;
+    chunks = chunks.filter(k => {
+      k.vy = Math.min(k.vy + 0.16 * t, 7); k.vx *= Math.pow(0.97, t);
+      k.x = Math.max(0, Math.min(w - 1, k.x + k.vx * t)); k.y += k.vy * t;
+      if (k.vy > 0 && k.y >= h - (floor[Math.floor(k.x / STEP)] || 0)) { settle(k.x, k.m); return false; }
+      const r = 2 + Math.sqrt(k.m) * 1.3;
+      x.globalAlpha = 0.95;
+      x.drawImage(soft, k.x - r, k.y - r, r * 2, r * 2);
+      return true;
+    });
+  }
+
+  // ---- Flake ki shakal: naram gole aur asli 6-kone wale crystal ----
+  function sprite(crystal) {
+    const k = document.createElement('canvas'); k.width = k.height = 64;
+    const g = k.getContext('2d'); g.translate(32, 32);
+    if (!crystal) {
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 30);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.4, 'rgba(225,243,255,.85)');
+      gr.addColorStop(1, 'rgba(160,210,255,0)');
+      g.fillStyle = gr; g.fillRect(-32, -32, 64, 64);
+      return k;
+    }
+    g.strokeStyle = '#f4fbff'; g.lineWidth = 3; g.lineCap = 'round';
+    g.shadowColor = '#8fd3ff'; g.shadowBlur = 6;
+    for (let a = 0; a < 6; a++) {
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -27);
+      for (const [y, len] of [[-11, 8], [-19, 6]]) {
+        g.moveTo(0, y); g.lineTo(-len * 0.8, y - len * 0.7);
+        g.moveTo(0, y); g.lineTo(len * 0.8, y - len * 0.7);
+      }
+      g.stroke(); g.rotate(Math.PI / 3);
+    }
+    return k;
+  }
+  const soft = sprite(false), star = sprite(true);
+  let chunks = [];            // hatayi hui snow jo neeche gir rahi hai
+
+  // neeche jodo; jagah bhari ho to paas wali khali jagah me khisak jaye
+  function settle(px, mass) {
+    const hs = ground.hs, i = Math.max(0, Math.min(hs.length - 1, Math.floor(px / STEP)));
+    for (let d = 0; d < hs.length && mass > 0.01; d++) {
+      for (const a of d ? [i - d, i + d] : [i]) {
+        if (a < 0 || a >= hs.length) continue;
+        const add = Math.min(mass, ground.max - hs[a], 2.5);
+        if (add > 0) { hs[a] += add; mass -= add; }
+      }
+    }
+  }
+
+  // dher ko naram aur gol banata hai
+  function relax(hs) {
+    for (let i = 1; i < hs.length; i++) {
+      const diff = hs[i] - hs[i - 1];
+      if (Math.abs(diff) > 1.6) {
+        const m = (Math.abs(diff) - 1.6) * 0.25 * Math.sign(diff);
+        hs[i] -= m; hs[i - 1] += m;
+      }
+    }
+  }
+
+  const make = (anyY) => ({
+    x: Math.random() * w,
+    y: anyY ? Math.random() * h : -5,
+    r: Math.random() ** 2 * 3 + 0.9,   // zyada chhote, kuch bade
+    s: Math.random() * 0.6 + 0.45,  // girne ki speed
+    a: Math.random() * 6.28,        // ghoomna
+    va: (Math.random() - 0.5) * 0.02,
+    p: Math.random() * 6.28,        // hawa me jhoolna
+    vx: 0, vy: 0                    // cursor se mila dhakka
+  });
+
+  function resize() {
+    const d = window.devicePixelRatio || 1;
+    w = innerWidth; h = innerHeight;
+    c.width = w * d; c.height = h * d;
+    x.setTransform(d, 0, 0, d, 0, 0);
+    const n = Math.min(220, Math.round(w * h / 8000));   // snow ki ginti
+    flakes = Array.from({ length: n }, () => make(true));
+  }
+
+  function draw(now) {
+    const t = Math.min((now - last) / 16.7, 3); last = now;
+    x.clearRect(0, 0, w, h);
+    findSurfaces();
+    for (const f of flakes) {
+      const dx = f.x - mouse.x, dy = f.y - mouse.y, d = Math.hypot(dx, dy);
+      if (d < R && d > 0) {
+        const push = (1 - d / R) * 0.9 * t;
+        f.vx += dx / d * push; f.vy += dy / d * push;
+      }
+      f.vx *= Math.pow(0.92, t); f.vy *= Math.pow(0.92, t);
+      f.p += 0.015 * t; f.a += f.va * t;
+      f.x += (Math.sin(f.p) * 0.4 + f.vx) * t;
+      f.y += (f.s + f.r * 0.12 + f.vy) * t;
+      const oldY = f.y - (f.s + f.r * 0.12 + f.vy) * t;
+      for (const s of live) {
+        const px = f.x - s.left;
+        if (px < 0 || px >= s.width) continue;
+        const i = Math.floor(px / STEP);
+        const edge = s.top + dip(s, px) - s.p.hs[i];
+        if (oldY < edge && f.y >= edge && Math.random() < (s.p.el ? 0.7 : 1)) {
+          addSnow(s.p, i, f.r * 0.8);
+          Object.assign(f, make(false));
+          break;
+        }
+      }
+      if (f.y > h + 5) Object.assign(f, make(false));
+      if (f.x < -5) f.x = w + 5; else if (f.x > w + 5) f.x = -5;
+      x.globalAlpha = Math.min(1, 0.4 + f.r / 5);
+      if (f.r > 2.6) {
+        x.save(); x.translate(f.x, f.y); x.rotate(f.a);
+        x.drawImage(star, -f.r * 2, -f.r * 2, f.r * 4, f.r * 4);
+        x.restore();
+      } else {
+        x.drawImage(soft, f.x - f.r * 1.7, f.y - f.r * 1.7, f.r * 3.4, f.r * 3.4);
+      }
+    }
+    drawPiles();
+    drawChunks(t);
+    requestAnimationFrame(draw);
+  }
+
+  addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+  const away = () => { mouse.x = mouse.y = -999; };
+  document.documentElement.addEventListener('pointerleave', away);
+  addEventListener('pointerup', e => { if (e.pointerType === 'touch') away(); });
+  addEventListener('pointercancel', away);
+  addEventListener('resize', resize);
+  resize(); requestAnimationFrame(draw);
+})();
+</script>
 </body>
 </html>
